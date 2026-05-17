@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0f1a">
+    <title>پنل مدیریتی سرویس‌ها</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-top">
+                <div class="brand-icon" aria-hidden="true">⚡</div>
+                <div class="header-content">
+                    <h1>پنل مدیریتی سرویس‌ها</h1>
+                    <p>اجرای و کنترل سرویس‌های ریموت از طریق SSH</p>
+                </div>
+            </div>
+            <nav class="header-tabs" role="tablist">
+                <button class="tab-btn active" data-tab="services" onclick="switchTab('services', this)">سرویس‌ها</button>
+                <button class="tab-btn" data-tab="logs" onclick="switchTab('logs', this)">لاگ‌ها</button>
+                <button class="tab-btn" data-tab="settings" onclick="switchTab('settings', this)">تنظیمات</button>
+            </nav>
+        </header>
+
+        <main class="tab-content active" id="services-tab">
+            <div class="services-grid" id="servicesContainer"></div>
+
+            <section class="add-service-section">
+                <h2>افزودن سرویس جدید</h2>
+                <div class="add-service-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="newServiceName">نام سرویس</label>
+                            <input type="text" id="newServiceName" placeholder="مثال: Redis Cache">
+                        </div>
+                        <div class="form-group">
+                            <label for="newServicePort">پورت (برای آزادسازی هنگام Stop)</label>
+                            <input type="number" id="newServicePort" placeholder="مثال: 5001">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="newServiceUrl">آدرس باز شدن در مرورگر (اختیاری)</label>
+                        <input type="text" id="newServiceUrl" placeholder="مثال: http://10.136.192.235:5001">
+                        <small>اگر خالی باشد از آدرس سرور + پورت ساخته می‌شود</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="newServiceCommand">دستور اجرا روی سرور</label>
+                        <input type="text" id="newServiceCommand" placeholder="source ~/.nvm/nvm.sh && nvm use 18 && cd ~/app && node server.js">
+                    </div>
+                    <button class="btn btn-add-service" onclick="handleAddService()">افزودن سرویس</button>
+                    <div id="addServiceStatus" class="add-service-status" style="display: none;"></div>
+                </div>
+            </section>
+        </main>
+
+        <div class="tab-content" id="logs-tab">
+            <div class="logs-section">
+                <h2>گزارش سرویس‌ها</h2>
+                <div class="service-selector">
+                    <select id="logServiceSelect" onchange="updateLogs()">
+                        <option value="">— انتخاب سرویس —</option>
+                    </select>
+                </div>
+                <div class="logs-container" id="logsContainer">
+                    <p class="logs-empty">لطفاً یک سرویس را انتخاب کنید</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-content" id="settings-tab">
+            <div class="settings-section">
+                <h2>تنظیمات اتصال</h2>
+
+                <div id="sshAlert" class="alert alert-warning" style="display: none;">
+                    <h3>SSH نصب نیست</h3>
+                    <p>برای اجرای سرویس‌ها به OpenSSH Client در ویندوز نیاز دارید.</p>
+                    <div id="sshGuideContent"></div>
+                </div>
+
+                <div class="settings-form">
+                    <div class="form-group">
+                        <label for="serverAddress">آدرس سرور SSH</label>
+                        <input type="text" id="serverAddress" placeholder="مثال: 192.168.1.100 یا example.com">
+                        <small>آدرس IP یا نام دامنه سرور شما</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="username">نام کاربری</label>
+                        <input type="text" id="username" placeholder="مثال: frappe" value="frappe">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="sshKeyPath">مسیر SSH Private Key (اختیاری)</label>
+                        <input type="text" id="sshKeyPath" placeholder="مثال: C:\Users\YourName\.ssh\id_rsa">
+                        <small>اگر SSH Key استفاده می‌کنید، مسیر کامل فایل را وارد کنید</small>
+                    </div>
+
+                    <div class="settings-info">
+                        <h3>راهنمای سریع</h3>
+                        <ul>
+                            <li>اتصال را با این دستور تست کنید:</li>
+                            <li><code>ssh -t username@serveraddress "whoami"</code></li>
+                            <li>در صورت استفاده از Key، مسیر فایل را وارد کنید</li>
+                            <li>بدون Key، رمز عبور هنگام اتصال پرسیده می‌شود</li>
+                        </ul>
+                    </div>
+
+                    <button class="btn btn-save" onclick="saveSettings()">ذخیره تنظیمات</button>
+                </div>
+
+                <div class="settings-status" id="settingsStatus" style="display: none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
