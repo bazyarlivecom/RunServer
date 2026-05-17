@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 
 const app = express();
-const PORT = 3000;
+const PORT = 3001;
 const CONFIG_FILE = path.join(__dirname, 'config.json');
 
 // Check if SSH is available
@@ -27,7 +27,7 @@ const DEFAULT_SERVICES = {
   api: {
     name: 'API Server',
     command: 'source ~/.nvm/nvm.sh && nvm use 18 && cd ~/ReactAdminPanel/api && node server.js',
-    port: 5000,
+    port: 5001,
     url: ''
   },
   front: {
@@ -39,7 +39,7 @@ const DEFAULT_SERVICES = {
   miniWebApp: {
     name: 'Mini Web App',
     command: 'source ~/.nvm/nvm.sh && nvm use 18 && cd ~/ShopMiniWebApp && node server.js',
-    port: 5001,
+    port: 3000,
     url: ''
   }
 };
@@ -124,6 +124,24 @@ function runRemoteCommand(remoteCommand, options = {}) {
   };
 }
 
+function sleepSync(ms) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    /* wait */
+  }
+}
+
+function checkRemotePort(port) {
+  if (!port || !config.serverAddress) {
+    return { inUse: false, pid: null };
+  }
+
+  const checkCmd = `lsof -ti:${port} 2>/dev/null | head -1`;
+  const result = runRemoteCommand(`bash -lc ${JSON.stringify(checkCmd)}`);
+  const pid = (result.stdout || '').trim();
+  return { inUse: Boolean(pid), pid: pid || null };
+}
+
 function killRemoteService(serviceKey) {
   const svc = config.services[serviceKey];
   if (!svc) return { success: false, message: 'Service not found' };
@@ -149,6 +167,58 @@ function killRemoteService(serviceKey) {
 
   const killCmd = `bash -lc ${JSON.stringify(parts.join('; '))}`;
   return runRemoteCommand(killCmd);
+}
+
+function freeRemotePort(serviceKey) {
+  const svc = config.services[serviceKey];
+  if (!svc) {
+    return { success: false, message: 'سرویس یافت نشد' };
+  }
+  if (!config.serverAddress) {
+    return { success: false, message: 'ابتدا آدرس سرور را در تنظیمات وارد کنید' };
+  }
+  if (!svc.port) {
+    return { success: false, message: 'پورتی برای این سرویس تعریف نشده است' };
+  }
+
+  const port = svc.port;
+  const before = checkRemotePort(port);
+
+  if (!before.inUse) {
+    return {
+      success: true,
+      message: `پورت ${port} از قبل آزاد است`,
+      port,
+      wasInUse: false,
+      inUse: false
+    };
+  }
+
+  addLog(serviceKey, 'info', `پورت ${port} اشغال است (PID: ${before.pid}) — در حال آزادسازی...`);
+  killRemoteService(serviceKey);
+  sleepSync(1200);
+
+  const after = checkRemotePort(port);
+  if (after.inUse) {
+    addLog(serviceKey, 'error', `پورت ${port} هنوز اشغال است (PID: ${after.pid})`);
+    return {
+      success: false,
+      message: `پورت ${port} هنوز اشغال است — لاگ را بررسی کنید`,
+      port,
+      wasInUse: true,
+      inUse: true,
+      pid: after.pid
+    };
+  }
+
+  addLog(serviceKey, 'info', `پورت ${port} با موفقیت آزاد شد`);
+  return {
+    success: true,
+    message: `پورت ${port} آزاد شد`,
+    port,
+    wasInUse: true,
+    inUse: false
+  };
 }
 
 function killLocalProcessTree(proc) {
@@ -249,8 +319,20 @@ After installing SSH, please try again.`;
   }
 
   const svcConfig = config.services[serviceKey];
+  let portFreed = false;
   if (svcConfig.port) {
-    killRemoteService(serviceKey);
+    const portStatus = checkRemotePort(svcConfig.port);
+    if (portStatus.inUse) {
+      addLog(serviceKey, 'info', `پورت ${svcConfig.port} اشغال است — قبل از شروع آزاد می‌شود...`);
+    }
+    const freeResult = freeRemotePort(serviceKey);
+    portFreed = freeResult.wasInUse;
+    if (!freeResult.success && freeResult.inUse) {
+      return { success: false, message: freeResult.message };
+    }
+    if (freeResult.wasInUse) {
+      addLog(serviceKey, 'info', freeResult.message);
+    }
   }
 
   const command = wrapRemoteCommand(svcConfig.command);
@@ -288,7 +370,10 @@ After installing SSH, please try again.`;
       addLog(serviceKey, 'info', `Service exited with code ${code}`);
     });
 
-    return { success: true, message: 'Service started successfully' };
+    const startMsg = portFreed
+      ? `سرویس شروع شد (پورت ${svcConfig.port} آزاد شده بود)`
+      : 'سرویس با موفقیت شروع شد';
+    return { success: true, message: startMsg, portFreed };
   } catch (error) {
     service.running = false;
     return { success: false, message: `خطا: ${error.message}` };
@@ -320,21 +405,10 @@ function stopService(serviceKey) {
       setTimeout(() => killLocalProcessTree(proc), 500);
     }
 
-    const svc = config.services[serviceKey];
-    if (svc && (svc.port || svc.killPattern || svc.command)) {
-      addLog(serviceKey, 'info', 'Freeing remote port/process...');
-      const remoteResult = killRemoteService(serviceKey);
-      if (remoteResult.stdout) {
-        addLog(serviceKey, 'info', remoteResult.stdout.trim());
-      }
-      if (remoteResult.stderr) {
-        addLog(serviceKey, 'warning', remoteResult.stderr.trim());
-      }
-      if (!remoteResult.success && remoteResult.status !== 0) {
-        addLog(serviceKey, 'warning', 'Remote cleanup finished (port may already be free)');
-      } else {
-        addLog(serviceKey, 'info', 'Remote port/process freed');
-      }
+    if (config.services[serviceKey]?.port) {
+      freeRemotePort(serviceKey);
+    } else if (config.services[serviceKey]) {
+      killRemoteService(serviceKey);
     }
 
     service.running = false;
@@ -364,16 +438,29 @@ function addLog(serviceKey, type, message) {
 
 // دریافت وضعیت سرویس‌ها
 app.get('/api/services', (req, res) => {
-  const servicesStatus = Object.keys(services).map(key => ({
-    id: key,
-    name: services[key].name,
-    running: services[key].running,
-    startTime: services[key].startTime,
-    logsCount: services[key].logs.length,
-    url: getServiceUrl(key),
-    port: config.services[key]?.port || null,
-    command: config.services[key]?.command || ''
-  }));
+  const includePortStatus = req.query.portStatus === '1';
+
+  const servicesStatus = Object.keys(services).map(key => {
+    const port = config.services[key]?.port || null;
+    const item = {
+      id: key,
+      name: services[key].name,
+      running: services[key].running,
+      startTime: services[key].startTime,
+      logsCount: services[key].logs.length,
+      url: getServiceUrl(key),
+      port,
+      command: config.services[key]?.command || ''
+    };
+
+    if (includePortStatus && port && config.serverAddress) {
+      const status = checkRemotePort(port);
+      item.portInUse = status.inUse;
+      item.portPid = status.pid;
+    }
+
+    return item;
+  });
   res.json(servicesStatus);
 });
 
@@ -521,6 +608,36 @@ app.post('/api/stop/:service', (req, res) => {
   }
   const result = stopService(service);
   res.json(result);
+});
+
+// Free remote port
+app.post('/api/free-port/:service', (req, res) => {
+  const { service } = req.params;
+  if (!services[service]) {
+    return res.status(404).json({ success: false, message: 'سرویس یافت نشد' });
+  }
+  const result = freeRemotePort(service);
+  res.json(result);
+});
+
+// Check port status
+app.get('/api/port-status/:service', (req, res) => {
+  const { service } = req.params;
+  const svc = config.services[service];
+  if (!svc) {
+    return res.status(404).json({ success: false, message: 'سرویس یافت نشد' });
+  }
+  if (!svc.port) {
+    return res.json({ success: true, port: null, inUse: false, message: 'پورت تعریف نشده' });
+  }
+  const status = checkRemotePort(svc.port);
+  res.json({
+    success: true,
+    port: svc.port,
+    inUse: status.inUse,
+    pid: status.pid,
+    message: status.inUse ? `پورت ${svc.port} اشغال است` : `پورت ${svc.port} آزاد است`
+  });
 });
 
 // Get service logs

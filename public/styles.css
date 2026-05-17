@@ -121,6 +121,43 @@ body {
     font-weight: 400;
 }
 
+.dashboard-stats {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.stat-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-full);
+    font-size: 0.85rem;
+}
+
+.stat-value {
+    font-weight: 800;
+    font-size: 1.05rem;
+    color: var(--text-primary);
+}
+
+.stat-label {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.stat-pill.stat-success .stat-value {
+    color: var(--success);
+}
+
+.stat-pill.stat-warning .stat-value {
+    color: var(--warning);
+}
+
 .header-tabs {
     display: flex;
     gap: 8px;
@@ -340,13 +377,83 @@ body {
     font-size: 0.82rem;
 }
 
+.service-port-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    background: rgba(0, 0, 0, 0.18);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.port-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.port-chip {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(99, 102, 241, 0.15);
+    color: #a5b4fc;
+    border: 1px solid rgba(129, 140, 248, 0.25);
+}
+
+.port-chip-muted {
+    font-family: var(--font-sans);
+    background: transparent;
+    border: 1px dashed var(--border);
+    color: var(--text-muted);
+}
+
+.port-state {
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.port-status.free .port-state {
+    color: var(--success);
+}
+
+.port-status.busy .port-state {
+    color: var(--warning);
+}
+
+.port-status.busy .port-chip {
+    background: rgba(251, 191, 36, 0.12);
+    color: #fcd34d;
+    border-color: rgba(251, 191, 36, 0.3);
+}
+
+.btn-free-port {
+    background: rgba(251, 191, 36, 0.12);
+    color: #fcd34d;
+    border: 1px solid rgba(251, 191, 36, 0.28);
+    padding: 8px 14px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.btn-free-port:hover:not(:disabled) {
+    background: rgba(251, 191, 36, 0.22);
+    border-color: rgba(251, 191, 36, 0.45);
+}
+
 .service-meta {
     display: flex;
     align-items: center;
     gap: 6px;
     font-size: 0.82rem;
     color: var(--text-muted);
-    margin-bottom: 18px;
+    margin-bottom: 14px;
 }
 
 .service-meta svg,
@@ -356,8 +463,55 @@ body {
 
 .service-actions {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr auto;
+    grid-template-columns: repeat(4, 1fr);
     gap: 8px;
+}
+
+.btn.is-loading {
+    position: relative;
+    color: transparent !important;
+    pointer-events: none;
+}
+
+.btn.is-loading::after {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.65s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.empty-state {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 56px 24px;
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-lg);
+}
+
+.empty-icon {
+    font-size: 2.5rem;
+    color: var(--accent);
+    margin-bottom: 16px;
+    opacity: 0.6;
+}
+
+.empty-state h3 {
+    font-size: 1.2rem;
+    margin-bottom: 8px;
+}
+
+.empty-state p {
+    color: var(--text-muted);
+    font-size: 0.95rem;
 }
 
 /* ─── Buttons ─── */
@@ -788,12 +942,25 @@ body {
         grid-template-columns: 1fr;
     }
 
+    .service-port-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .btn-free-port {
+        width: 100%;
+    }
+
     .service-actions {
         grid-template-columns: 1fr 1fr;
     }
 
     .btn-delete {
         grid-column: span 2;
+    }
+
+    .dashboard-stats {
+        justify-content: center;
     }
 
     .add-service-form .form-row {

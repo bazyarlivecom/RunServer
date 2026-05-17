@@ -2,18 +2,5 @@
   "serverAddress": "10.136.192.235",
   "username": "frappe",
   "sshKeyPath": "",
-  "services": {
-    "api": {
-      "name": "API Server",
-      "command": "source ~/.nvm/nvm.sh && nvm use 18 && cd ~/ReactAdminPanel/api && node server.js"
-    },
-    "front": {
-      "name": "Front-End",
-      "command": "source ~/.nvm/nvm.sh && nvm use 18 && cd ~/ReactAdminPanel && npm run dev -- --host"
-    },
-    "miniWebApp": {
-      "name": "Mini Web App",
-      "command": "source ~/.nvm/nvm.sh && nvm use 18 && cd ~/ShopMiniWebApp && node server.js"
-    }
-  }
+  "services": {}
 }

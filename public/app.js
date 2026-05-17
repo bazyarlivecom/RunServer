@@ -105,22 +105,53 @@ function showStatus(element, message, type) {
 // Load services
 async function loadServices() {
     try {
-        const response = await fetch('/api/services');
+        const response = await fetch('/api/services?portStatus=1');
         const services = await response.json();
         renderServices(services);
         populateLogDropdown(services);
+        updateDashboardStats(services);
     } catch (error) {
         console.error('Error loading services:', error);
     }
 }
 
+function updateDashboardStats(services) {
+    const statsEl = document.getElementById('dashboardStats');
+    if (!statsEl) return;
+
+    const running = services.filter(s => s.running).length;
+    const portsBusy = services.filter(s => s.port && s.portInUse).length;
+    const total = services.length;
+
+    statsEl.innerHTML = `
+        <div class="stat-pill"><span class="stat-value">${total}</span><span class="stat-label">سرویس</span></div>
+        <div class="stat-pill stat-success"><span class="stat-value">${running}</span><span class="stat-label">فعال</span></div>
+        <div class="stat-pill stat-warning"><span class="stat-value">${portsBusy}</span><span class="stat-label">پورت اشغال</span></div>
+    `;
+}
+
+function setButtonLoading(btn, loading) {
+    if (!btn) return;
+    btn.disabled = loading;
+    btn.classList.toggle('is-loading', loading);
+}
+
 // Render service cards
 function renderServices(services) {
+    if (!services.length) {
+        servicesContainer.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-icon">◇</div>
+                <h3>هنوز سرویسی تعریف نشده</h3>
+                <p>از فرم پایین صفحه اولین سرویس خود را اضافه کنید.</p>
+            </div>
+        `;
+        return;
+    }
+
     servicesContainer.innerHTML = '';
-    
     services.forEach(service => {
-        const card = createServiceCard(service);
-        servicesContainer.appendChild(card);
+        servicesContainer.appendChild(createServiceCard(service));
     });
 }
 
@@ -137,7 +168,14 @@ function createServiceCard(service) {
     const urlBlock = service.url
         ? `<a class="service-url-card" href="${escapeHtml(service.url)}" target="_blank" rel="noopener noreferrer"><span class="url-icon">↗</span><span>${escapeHtml(service.url)}</span></a>`
         : '<span class="service-url muted">آدرس URL تعریف نشده — پورت را هنگام افزودن سرویس وارد کنید</span>';
-    
+
+    const portBlock = service.port
+        ? `<div class="port-status ${service.portInUse ? 'busy' : 'free'}">
+            <span class="port-chip">:${service.port}</span>
+            <span class="port-state">${service.portInUse ? 'اشغال' : 'آزاد'}</span>
+           </div>`
+        : '<span class="port-chip port-chip-muted">بدون پورت</span>';
+
     card.innerHTML = `
         <div class="service-card-top">
             <div class="service-header">
@@ -149,6 +187,13 @@ function createServiceCard(service) {
 
         <div class="service-url-wrap">
             ${urlBlock}
+        </div>
+
+        <div class="service-port-bar">
+            ${portBlock}
+            <button type="button" class="btn btn-free-port" onclick="handleFreePort('${safeId}', this)" ${!service.port ? 'disabled' : ''} title="آزاد کردن پورت روی سرور">
+                آزادسازی پورت
+            </button>
         </div>
 
         <div class="service-meta">
@@ -193,43 +238,71 @@ function goToLogs(serviceId) {
     switchTab('logs', document.querySelector('.tab-btn[data-tab="logs"]'));
 }
 
+// Free port
+async function handleFreePort(serviceId, btn) {
+    setButtonLoading(btn, true);
+    try {
+        const response = await fetch(`/api/free-port/${serviceId}`, { method: 'POST' });
+        const result = await response.json();
+
+        if (result.success) {
+            showNotification(result.message, 'success');
+        } else {
+            showNotification(result.message || 'خطا در آزادسازی پورت', 'error');
+        }
+
+        setTimeout(loadServices, 600);
+    } catch (error) {
+        console.error('خطا:', error);
+        showNotification('خطای درخواست', 'error');
+    } finally {
+        setButtonLoading(btn, false);
+    }
+}
+
 // Start service
 async function handleStart(serviceId) {
+    const btn = document.querySelector(`#service-${serviceId} .btn-start`);
+    setButtonLoading(btn, true);
     try {
         const response = await fetch(`/api/start/${serviceId}`, { method: 'POST' });
         const result = await response.json();
-        
+
         if (result.success) {
-            showNotification('✅ Service started successfully', 'success');
+            showNotification(result.message || 'سرویس شروع شد', 'success');
         } else {
-            showNotification(`❌ خطا: ${result.message}`, 'error');
+            showNotification(result.message || 'خطا در شروع سرویس', 'error');
         }
-        
-        // به‌روزرسانی سرویس‌ها
-        setTimeout(loadServices, 500);
+
+        setTimeout(loadServices, 800);
     } catch (error) {
         console.error('خطا:', error);
-        showNotification('❌ خطای درخواست', 'error');
+        showNotification('خطای درخواست', 'error');
+    } finally {
+        setButtonLoading(btn, false);
     }
 }
 
 // Stop service
 async function handleStop(serviceId) {
+    const btn = document.querySelector(`#service-${serviceId} .btn-stop`);
+    setButtonLoading(btn, true);
     try {
         const response = await fetch(`/api/stop/${serviceId}`, { method: 'POST' });
         const result = await response.json();
-        
+
         if (result.success) {
-            showNotification('✅ Stop request sent', 'success');
+            showNotification(result.message || 'سرویس متوقف شد', 'success');
         } else {
-            showNotification(`❌ خطا: ${result.message}`, 'error');
+            showNotification(result.message || 'خطا در توقف', 'error');
         }
-        
-        // به‌روزرسانی سرویس‌ها
-        setTimeout(loadServices, 2000);
+
+        setTimeout(loadServices, 1500);
     } catch (error) {
         console.error('خطا:', error);
-        showNotification('❌ خطای درخواست', 'error');
+        showNotification('خطای درخواست', 'error');
+    } finally {
+        setButtonLoading(btn, false);
     }
 }
 
@@ -363,7 +436,7 @@ loadServices();
 loadSettings();
 
 // به‌روزرسانی خودکار هر 3 ثانیه
-setInterval(loadServices, 3000);
+setInterval(loadServices, 5000);
 
 // به‌روزرسانی خودکار لاگ‌ها
 setInterval(() => {
